@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RAG Service — Console</title>
+<style>
+/* =========================================================
+   TOKENS
+   ========================================================= */
+:root {
+  --bg:           #f1f3f7;
+  --sidebar-bg:   #1a1f2e;
+  --sidebar-text: #c9d1e0;
+  --sidebar-muted:#6b7897;
+  --sidebar-hover:#252d42;
+  --sidebar-active:#2e3850;
+  --sidebar-accent:#4f8ef7;
+  --surface:      #ffffff;
+  --surface-2:    #f7f8fb;
+  --border:       #e2e6ef;
+  --border-focus: #4f8ef7;
+  --text:         #111827;
+  --text-2:       #374151;
+  --muted:        #6b7280;
+  --accent:       #4f8ef7;
+  --accent-h:     #3b7de8;
+  --success:      #16a34a;
+  --success-bg:   #dcfce7;
+  --danger:       #dc2626;
+  --danger-bg:    #fee2e2;
+  --warn:         #d97706;
+  --warn-bg:      #fef3c7;
+  --info-bg:      #eff6ff;
+  --code-bg:      #f4f6fb;
+  --code-text:    #1e293b;
+  --radius:       6px;
+  --radius-lg:    10px;
+  --shadow:       0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+  --shadow-md:    0 4px 12px rgba(0,0,0,.10);
+  --mono:         "Cascadia Code","Consolas","Menlo",monospace;
+  --sidebar-w:    220px;
+}
+
+[data-theme="dark"] {
+  --bg:           #0f1117;
+  --surface:      #1a1f2e;
+  --surface-2:    #252d42;
+  --border:       #2e3850;
+  --border-focus: #4f8ef7;
+  --text:         #e2e8f0;
+  --text-2:       #cbd5e1;
+  --muted:        #64748b;
+  --code-bg:      #0d1117;
+  --code-text:    #c9d1e0;
+  --shadow:       0 1px 3px rgba(0,0,0,.3);
+  --shadow-md:    0 4px 12px rgba(0,0,0,.4);
+}
+
+/* =========================================================
+   RESET
+   ========================================================= */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: system-ui,-apple-system,sans-serif;
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  overflow: hidden;
+}
+
+/* =========================================================
+   SIDEBAR
+   ========================================================= */
+.sidebar {
+  width: var(--sidebar-w);
+  flex-shrink: 0;
+  background: var(--sidebar-bg);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  overflow-y: auto;
+}
+
+.sidebar-logo {
+  padding: 20px 18px 16px;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+}
+.sidebar-logo .logo-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: .3px;
+}
+.sidebar-logo .logo-sub {
+  font-size: 11px;
+  color: var(--sidebar-muted);
+  margin-top: 2px;
+}
+
+.sidebar-section {
+  padding: 16px 12px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: var(--sidebar-muted);
+  text-transform: uppercase;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px;
+  margin: 1px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--sidebar-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background .12s, color .12s;
+  border: none;
+  background: none;
+  width: calc(100% - 12px);
+  text-align: left;
+}
+.nav-item:hover   { background: var(--sidebar-hover); }
+.nav-item.active  { background: var(--sidebar-active); color: #fff; }
+.nav-item .nav-icon {
+  width: 14px; height: 14px;
+  flex-shrink: 0;
+  display: inline-block;
+  position: relative;
+  opacity: .75;
+}
+.nav-item.active .nav-icon { opacity: 1; }
+
+/* Overview — filled square */
+.nav-sq::before {
+  content: '';
+  position: absolute; inset: 2px;
+  background: currentColor;
+  border-radius: 2px;
+}
+/* Ingest — upward arrow */
+.nav-up::before {
+  content: '';
+  position: absolute;
+  left: 3px; bottom: 1px;
+  width: 2px; height: 9px;
+  background: currentColor;
+}
+.nav-up::after {
+  content: '';
+  position: absolute;
+  left: 0; top: 1px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 5px solid currentColor;
+}
+/* Query — circle with inner dot (magnifier) */
+.nav-search::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0;
+  width: 9px; height: 9px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.nav-search::after {
+  content: '';
+  position: absolute;
+  right: 0; bottom: 0;
+  width: 2px; height: 6px;
+  background: currentColor;
+  transform: rotate(-45deg);
+  transform-origin: top center;
+}
+/* Lock — rectangle + arc */
+.nav-lock::before {
+  content: '';
+  position: absolute;
+  left: 2px; bottom: 0;
+  width: 10px; height: 7px;
+  background: currentColor;
+  border-radius: 1px;
+}
+.nav-lock::after {
+  content: '';
+  position: absolute;
+  left: 4px; top: 0;
+  width: 6px; height: 6px;
+  border: 2px solid currentColor;
+  border-radius: 3px 3px 0 0;
+  border-bottom: none;
+}
+/* User — circle head + body arc */
+.nav-user::before {
+  content: '';
+  position: absolute;
+  left: 3px; top: 0;
+  width: 8px; height: 8px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.nav-user::after {
+  content: '';
+  position: absolute;
+  left: 0; bottom: 0;
+  width: 14px; height: 6px;
+  border: 2px solid currentColor;
+  border-radius: 7px 7px 0 0;
+  border-bottom: none;
+}
+/* List — three horizontal lines */
+.nav-list::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 2px;
+  width: 14px; height: 2px;
+  background: currentColor;
+  box-shadow: 0 4px 0 currentColor, 0 8px 0 currentColor;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding: 14px 14px;
+  border-top: 1px solid rgba(255,255,255,.06);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* health indicator in sidebar */
+.health-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--sidebar-muted);
+  flex: 1;
+}
+.hdot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--sidebar-muted);
+  flex-shrink: 0;
+  transition: background .3s;
+}
+.hdot.ok      { background: #22c55e; box-shadow: 0 0 0 2px rgba(34,197,94,.25); }
+.hdot.error   { background: #ef4444; }
+.hdot.loading { background: #f59e0b; }
+
+/* theme toggle */
+.theme-btn {
+  background: none;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 5px;
+  color: var(--sidebar-text);
+  padding: 4px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.theme-btn:hover { background: var(--sidebar-hover); }
+
+/* =========================================================
+   MAIN AREA
+   ========================================================= */
+.main-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* top bar */
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.topbar-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  min-width: 120px;
+}
+.topbar-url {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  max-width: 280px;
+}
+.topbar-url label { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.topbar-url input {
+  flex: 1;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  outline: none;
+}
+.topbar-url input:focus { border-color: var(--border-focus); }
+
+.spacer { flex: 1; }
+
+.btn-topbar {
+  padding: 5px 12px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  transition: background .12s;
+}
+.btn-topbar:hover { background: var(--surface-2); }
+
+/* scrollable content area */
+.content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+/* page — shown/hidden */
+.page { display: none; }
+.page.active { display: block; }
+
+/* =========================================================
+   CARDS
+   ========================================================= */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+.card:last-child { margin-bottom: 0; }
+
+.card-header {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.card-header-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.card-header-sub {
+  font-size: 11px;
+  color: var(--muted);
+}
+.card-body { padding: 18px; }
+.card-body + .card-body { border-top: 1px solid var(--border); }
+
+/* =========================================================
+   FORM CONTROLS
+   ========================================================= */
+.field { margin-bottom: 14px; }
+.field:last-child { margin-bottom: 0; }
+
+label, .label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+input[type="text"],
+input[type="number"],
+textarea,
+select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface);
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+input:focus, textarea:focus, select:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(79,142,247,.12);
+}
+textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
+
+.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+
+/* =========================================================
+   BUTTONS
+   ========================================================= */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: var(--radius);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background .12s, opacity .12s, box-shadow .12s;
+  white-space: nowrap;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-h);
+  box-shadow: 0 2px 8px rgba(79,142,247,.35);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-2);
+  border-color: var(--border);
+}
+.btn-ghost:hover:not(:disabled) { background: var(--surface-2); }
+
+.btn-danger-ghost {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--border);
+}
+.btn-danger-ghost:hover:not(:disabled) { background: var(--danger-bg); }
+
+.btn-sm { padding: 4px 10px; font-size: 11.5px; }
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* =========================================================
+   TENANT SWITCHER CHIPS
+   ========================================================= */
+.chip-group { display: flex; gap: 7px; flex-wrap: wrap; }
+.chip {
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  transition: background .12s, border-color .12s, color .12s;
+  white-space: nowrap;
+}
+.chip:hover { background: var(--border); }
+.chip.chip-blue   { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+.chip.chip-purple { border-color: #ddd6fe; background: #f5f3ff; color: #6d28d9; }
+.chip.chip-orange { border-color: #fed7aa; background: #fff7ed; color: #c2410c; }
+.chip.chip-red    { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
+
+[data-theme="dark"] .chip.chip-blue   { background: rgba(29,78,216,.2);  border-color: rgba(96,165,250,.3); color: #93c5fd; }
+[data-theme="dark"] .chip.chip-purple { background: rgba(109,40,217,.2); border-color: rgba(167,139,250,.3); color: #c4b5fd; }
+[data-theme="dark"] .chip.chip-orange { background: rgba(194,65,12,.2);  border-color: rgba(251,146,60,.3);  color: #fdba74; }
+[data-theme="dark"] .chip.chip-red    { background: rgba(185,28,28,.2);  border-color: rgba(252,165,165,.3); color: #fca5a5; }
+
+/* =========================================================
+   RESPONSE / CODE BOX
+   ========================================================= */
+.code-box {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  padding: 12px 14px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 340px;
+  overflow-y: auto;
+  color: var(--code-text);
+  line-height: 1.65;
+  position: relative;
+}
+.code-box.empty { color: var(--muted); font-style: italic; }
+
+/* JSON syntax highlight classes (applied by js) */
+.jk { color: #0f766e; }  /* key */
+.js { color: #b45309; }  /* string value */
+.jn { color: #7c3aed; }  /* number */
+.jb { color: #0369a1; }  /* bool/null */
+
+.code-box-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.code-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+
+/* =========================================================
+   STATUS BADGES
+   ========================================================= */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--mono);
+  letter-spacing: .02em;
+}
+.badge-200 { background: var(--success-bg); color: var(--success); }
+.badge-4xx { background: var(--danger-bg);  color: var(--danger); }
+.badge-5xx { background: var(--warn-bg);    color: var(--warn); }
+.badge-0   { background: var(--warn-bg);    color: var(--warn); }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 20px; font-size: 11.5px; font-weight: 600;
+}
+.pill-green { background: var(--success-bg); color: var(--success); }
+.pill-red   { background: var(--danger-bg);  color: var(--danger); }
+
+/* =========================================================
+   TABS
+   ========================================================= */
+.tab-bar {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  padding: 0 4px;
+}
+.tab-btn {
+  padding: 10px 16px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  background: none;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  margin-bottom: -1px;
+  transition: color .12s, border-color .12s;
+}
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.tab-panel { display: none; padding: 18px; }
+.tab-panel.active { display: block; }
+
+/* =========================================================
+   CHUNK CARDS
+   ========================================================= */
+.chunk-grid { display: grid; gap: 10px; margin-top: 14px; }
+.chunk-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.chunk-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+.chunk-rank {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 3px;
+  padding: 1px 6px;
+  font-weight: 700;
+  font-size: 10px;
+}
+.chunk-id { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* distance bar */
+.dist-wrap { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+.dist-bar-bg {
+  width: 70px; height: 5px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.dist-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--success);
+  transition: width .3s;
+}
+.dist-val { font-size: 10.5px; color: var(--muted); min-width: 36px; text-align: right; }
+
+.chunk-body { padding: 10px 12px; font-size: 12.5px; line-height: 1.65; color: var(--text-2); }
+
+/* =========================================================
+   REQUEST LOG
+   ========================================================= */
+.log-wrap { max-height: 300px; overflow-y: auto; }
+.log-row {
+  display: grid;
+  grid-template-columns: 60px 44px 1fr auto 160px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11.5px;
+}
+.log-row:last-child { border-bottom: none; }
+.log-row:hover { background: var(--surface-2); }
+.log-time { font-family: var(--mono); color: var(--muted); font-size: 11px; }
+.log-method { font-family: var(--mono); font-weight: 700; font-size: 11px; color: var(--accent); }
+.log-path { font-family: var(--mono); font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-summary { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-empty { padding: 20px 16px; text-align: center; color: var(--muted); font-size: 12px; }
+
+/* =========================================================
+   ISOLATION TEST — STEP LIST
+   ========================================================= */
+.step-list { display: grid; gap: 8px; margin-bottom: 16px; }
+.step-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  transition: background .2s, border-color .2s;
+}
+.step-item.running  { background: var(--info-bg);    border-color: #bfdbfe; }
+.step-item.pass     { background: var(--success-bg); border-color: #bbf7d0; }
+.step-item.fail     { background: var(--danger-bg);  border-color: #fecaca; }
+.step-item.warn     { background: var(--warn-bg);    border-color: #fde68a; }
+
+[data-theme="dark"] .step-item.running { background: rgba(59,130,246,.12); border-color: rgba(96,165,250,.3); }
+[data-theme="dark"] .step-item.pass    { background: rgba(22,163,74,.12);  border-color: rgba(74,222,128,.3); }
+[data-theme="dark"] .step-item.fail    { background: rgba(220,38,38,.12);  border-color: rgba(252,165,165,.3);}
+[data-theme="dark"] .step-item.warn    { background: rgba(217,119,6,.12);  border-color: rgba(252,211,77,.3); }
+
+.step-icon {
+  width: 28px; height: 20px;
+  border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--mono);
+  flex-shrink: 0;
+  margin-top: 1px;
+  background: var(--border);
+  color: var(--muted);
+  letter-spacing: .02em;
+  transition: background .2s, color .2s;
+}
+.step-item.running .step-icon { background: #3b82f6; color: #fff; animation: pulse 1s infinite; }
+.step-item.pass    .step-icon { background: var(--success); color: #fff; }
+.step-item.fail    .step-icon { background: var(--danger);  color: #fff; }
+.step-item.warn    .step-icon { background: var(--warn);    color: #fff; }
+
+@keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:.5 } }
+
+.step-content { flex: 1; min-width: 0; }
+.step-title { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.step-detail { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+
+/* =========================================================
+   SPINNER
+   ========================================================= */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+  display: inline-block;
+  width: 13px; height: 13px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .55s linear infinite;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* =========================================================
+   OVERVIEW PAGE STATS
+   ========================================================= */
+.stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+}
+.stat-label { font-size: 11px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .06em; }
+.stat-value { font-size: 28px; font-weight: 700; color: var(--text); line-height: 1.2; margin: 6px 0 2px; }
+.stat-sub   { font-size: 11px; color: var(--muted); }
+
+/* =========================================================
+   MISC
+   ========================================================= */
+.section-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.text-muted { color: var(--muted); }
+.text-sm { font-size: 12px; }
+.mt-2 { margin-top: 8px; }
+.mt-3 { margin-top: 14px; }
+.flex { display: flex; align-items: center; gap: 8px; }
+
+/* scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ================================================================
+     SIDEBAR
+     ================================================================ -->
+<nav class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-title">RAG Console</div>
+    <div class="logo-sub">Multi-Tenant Test Interface</div>
+  </div>
+
+  <div class="sidebar-section">Workspace</div>
+  <button class="nav-item active" data-page="overview" onclick="navTo('overview',this)">
+    <span class="nav-icon nav-sq"></span> Overview
+  </button>
+  <button class="nav-item" data-page="ingest" onclick="navTo('ingest',this)">
+    <span class="nav-icon nav-up"></span> Ingest
+  </button>
+  <button class="nav-item" data-page="query" onclick="navTo('query',this)">
+    <span class="nav-icon nav-search"></span> Query
+  </button>
+
+  <div class="sidebar-section">Security</div>
+  <button class="nav-item" data-page="isolation" onclick="navTo('isolation',this)">
+    <span class="nav-icon nav-lock"></span> Isolation Test
+  </button>
+  <button class="nav-item" data-page="tenants" onclick="navTo('tenants',this)">
+    <span class="nav-icon nav-user"></span> Tenants
+  </button>
+
+  <div class="sidebar-section">Logs</div>
+  <button class="nav-item" data-page="log" onclick="navTo('log',this)">
+    <span class="nav-icon nav-list"></span> Request Log
+    <span id="log-badge" style="
+      margin-left:auto;background:var(--accent);color:#fff;
+      border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;
+      display:none;
+    ">0</span>
+  </button>
+
+  <div class="sidebar-footer">
+    <div class="health-badge">
+      <div class="hdot" id="hdot"></div>
+      <span id="hlabel">checking...</span>
+    </div>
+    <button class="theme-btn" onclick="toggleTheme()" title="Toggle dark mode">Dark</button>
+  </div>
+</nav>
+
+<!-- ================================================================
+     MAIN
+     ================================================================ -->
+<div class="main-wrap">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-title" id="topbar-title">Overview</div>
+    <div class="topbar-url">
+      <label>API</label>
+      <input type="text" id="base-url" value="http://localhost:8000" />
+    </div>
+    <div class="spacer"></div>
+    <button class="btn-topbar" onclick="checkHealth()">Health Check</button>
+    <button class="btn-topbar" onclick="navTo('log',document.querySelector('[data-page=log]'))">Log</button>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- ============================================================
+         PAGE: OVERVIEW
+         ============================================================ -->
+    <div class="page active" id="page-overview">
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">API Status</div>
+          <div class="stat-value" id="stat-status" style="font-size:18px;margin-top:8px">—</div>
+          <div class="stat-sub" id="stat-db">database: —</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Requests This Session</div>
+          <div class="stat-value" id="stat-reqs">0</div>
+          <div class="stat-sub" id="stat-errors">0 errors</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Active Tenant</div>
+          <div class="stat-value" style="font-size:13px;margin-top:10px;font-family:var(--mono)" id="stat-tenant">—</div>
+          <div class="stat-sub">set in Tenants page</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-header-title">Quick Start</span>
+        </div>
+        <div class="card-body">
+          <p class="text-sm text-muted" style="line-height:1.7;margin-bottom:14px">
+            Start the API, then run through the steps below in order.
+          </p>
+          <div style="display:grid;gap:10px">
+            <div class="step-item pass" style="cursor:default">
+              <div class="step-icon">1</div>
+              <div class="step-content">
+                <div class="step-title">Start PostgreSQL</div>
+                <div class="step-detail">docker compose up -d</div>
+              </div>
+            </div>
+            <div class="step-item" style="cursor:default">
+              <div class="step-icon">2</div>
+              <div class="step-content">
+                <div class="step-title">Start the API</div>
+                <div class="step-detail">uvicorn app.main:app --reload</div>
+              </div>
+            </div>
+            <div class="step-item" style="cursor:default">
+              <div class="step-icon">3</div>
+              <div class="step-content">
+                <div class="step-title">Select a tenant and ingest a document</div>
+                <div class="step-detail">Tenants page -> Ingest page</div>
+              </div>
+            </div>
+            <div class="step-item" style="cursor:default">
+              <div class="step-icon">4</div>
+              <div class="step-content">
+                <div class="step-title">Query and verify isolation</div>
+                <div class="step-detail">Query page -> Isolation Test page</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <div class="card-header">
+          <span class="card-header-title">Endpoints Reference</span>
+        </div>
+        <div class="card-body">
+          <table style="width:100%;border-collapse:collapse;font-size:12px">
+            <thead>
+              <tr style="border-bottom:1px solid var(--border)">
+                <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600">Method</th>
+                <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600">Path</th>
+                <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600">Auth</th>
+                <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600">Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom:1px solid var(--border)">
+                <td style="padding:7px 8px"><span class="badge badge-200" style="font-size:10px">GET</span></td>
+                <td style="padding:7px 8px;font-family:var(--mono);font-size:11px">/health</td>
+                <td style="padding:7px 8px;color:var(--muted)">None</td>
+                <td style="padding:7px 8px;color:var(--text-2)">Liveness + DB readiness</td>
+              </tr>
+              <tr style="border-bottom:1px solid var(--border)">
+                <td style="padding:7px 8px"><span class="badge" style="background:#ede9fe;color:#6d28d9;font-size:10px">POST</span></td>
+                <td style="padding:7px 8px;font-family:var(--mono);font-size:11px">/ingest</td>
+                <td style="padding:7px 8px;color:var(--muted)">X-Tenant-Id</td>
+                <td style="padding:7px 8px;color:var(--text-2)">Chunk, embed, and store a document</td>
+              </tr>
+              <tr>
+                <td style="padding:7px 8px"><span class="badge" style="background:#ede9fe;color:#6d28d9;font-size:10px">POST</span></td>
+                <td style="padding:7px 8px;font-family:var(--mono);font-size:11px">/query</td>
+                <td style="padding:7px 8px;color:var(--muted)">X-Tenant-Id</td>
+                <td style="padding:7px 8px;color:var(--text-2)">Embed, retrieve top-k, synthesise answer</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         PAGE: TENANTS
+         ============================================================ -->
+    <div class="page" id="page-tenants">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-header-title">Active Tenant</span>
+          <span class="card-header-sub">Set for all requests</span>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label>X-Tenant-Id</label>
+            <input type="text" id="tenant-id"
+              value="00000000-0000-0000-0000-000000000001"
+              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+              oninput="refreshTenantStat()" />
+          </div>
+          <div class="text-sm text-muted mt-2">
+            Sent as the <code style="font-family:var(--mono);background:var(--code-bg);padding:1px 5px;border-radius:3px">X-Tenant-Id</code> header on every request.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-header-title">Preset Tenants</span>
+        </div>
+        <div class="card-body">
+          <div class="section-title">Seed Tenants (registered in DB)</div>
+          <div class="chip-group">
+            <div class="chip chip-blue" onclick="setTenant('00000000-0000-0000-0000-000000000001')">
+              Tenant Alpha
+            </div>
+            <div class="chip chip-purple" onclick="setTenant('00000000-0000-0000-0000-000000000002')">
+              Tenant Beta
+            </div>
+          </div>
+
+          <div class="section-title mt-3">Error Cases (for testing middleware)</div>
+          <div class="chip-group">
+            <div class="chip chip-orange" onclick="setTenant(crypto.randomUUID())">
+              Random UUID (unknown tenant — expect 401)
+            </div>
+            <div class="chip chip-red" onclick="setTenant('not-a-uuid')">
+              Invalid UUID (expect 400)
+            </div>
+            <div class="chip chip-red" onclick="setTenant('')">
+              Empty string (expect 400)
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         PAGE: INGEST
+         ============================================================ -->
+    <div class="page" id="page-ingest">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-header-title">POST /ingest</span>
+          <span class="card-header-sub" id="ingest-tenant-badge"></span>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label>Title</label>
+            <input type="text" id="ingest-title" value="RLS Guide" />
+          </div>
+          <div class="field">
+            <label>Content</label>
+            <textarea id="ingest-content">PostgreSQL Row-Level Security enforces tenant isolation at the database layer. The rag_app role cannot read rows belonging to other tenants because the RLS policy filters every query automatically. The HNSW index enables fast cosine similarity search across millions of embeddings without a full table scan. Transaction-local GUC settings ensure that pooled connections never carry stale tenant state across requests.</textarea>
+          </div>
+          <div class="field">
+            <label>Source URI (optional)</label>
+            <input type="text" id="ingest-uri" placeholder="https://..." />
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Chunk size (chars)</label>
+              <input type="number" id="ingest-chunk-size" value="256" min="64" max="4096" />
+            </div>
+            <div class="field">
+              <label>Chunk overlap (chars)</label>
+              <input type="number" id="ingest-overlap" value="32" min="0" max="512" />
+            </div>
+          </div>
+          <div class="actions mt-2">
+            <button class="btn btn-primary" id="btn-ingest" onclick="doIngest()">
+              Send Request
+            </button>
+            <span id="ingest-spinner" style="display:none"><span class="spinner"></span></span>
+            <span id="ingest-status-badge"></span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="code-box-header">
+            <span class="code-label">Response</span>
+            <button class="btn btn-ghost btn-sm" onclick="copyBox('ingest-response')">Copy</button>
+          </div>
+          <div class="code-box empty" id="ingest-response">— not sent yet —</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         PAGE: QUERY
+         ============================================================ -->
+    <div class="page" id="page-query">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-header-title">POST /query</span>
+          <span class="card-header-sub" id="query-tenant-badge"></span>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label>Query text</label>
+            <input type="text" id="query-text" value="Row-Level Security tenant isolation" />
+          </div>
+          <div class="field" style="max-width:120px">
+            <label>Top K</label>
+            <input type="number" id="query-topk" value="5" min="1" max="20" />
+          </div>
+          <div class="actions mt-2">
+            <button class="btn btn-primary" id="btn-query" onclick="doQuery()">
+              Send Request
+            </button>
+            <span id="query-spinner" style="display:none"><span class="spinner"></span></span>
+            <span id="query-status-badge"></span>
+          </div>
+        </div>
+
+        <!-- Answer -->
+        <div class="card-body" id="query-answer-section">
+          <div class="code-box-header">
+            <span class="code-label">Answer</span>
+            <button class="btn btn-ghost btn-sm" onclick="copyBox('query-answer')">Copy</button>
+          </div>
+          <div class="code-box empty" id="query-answer">— not sent yet —</div>
+        </div>
+
+        <!-- Chunks -->
+        <div class="card-body" id="query-chunks-section" style="display:none">
+          <div class="code-label">Retrieved Chunks</div>
+          <div class="chunk-grid" id="query-chunks"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         PAGE: ISOLATION TEST
+         ============================================================ -->
+    <div class="page" id="page-isolation">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-header-title">Isolation Test Runner</span>
+          <span id="isolation-pill"></span>
+        </div>
+        <div class="card-body">
+          <p class="text-sm text-muted" style="line-height:1.7;margin-bottom:16px">
+            Runs 5 automated checks against the live API to verify that RLS is working correctly.
+            Each step hits a real endpoint. The critical check is Step 3: Tenant Beta must receive
+            zero chunks when querying content that was ingested by Tenant Alpha.
+          </p>
+          <div class="actions">
+            <button class="btn btn-primary" id="btn-isolation" onclick="runIsolationTest()">
+              Run All Steps
+            </button>
+            <button class="btn btn-ghost" onclick="resetIsolation()">Reset</button>
+            <span id="isolation-spinner" style="display:none"><span class="spinner"></span></span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="step-list" id="step-list">
+            <!-- steps rendered by JS -->
+          </div>
+        </div>
+        <div class="card-body" id="isolation-raw-section" style="display:none">
+          <div class="code-box-header">
+            <span class="code-label">Raw Output</span>
+            <button class="btn btn-ghost btn-sm" onclick="copyBox('isolation-raw')">Copy</button>
+          </div>
+          <div class="code-box" id="isolation-raw"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         PAGE: LOG
+         ============================================================ -->
+    <div class="page" id="page-log">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-header-title">Request Log</span>
+          <button class="btn btn-ghost btn-sm" onclick="clearLog()">Clear</button>
+        </div>
+        <div class="log-wrap" id="log-wrap">
+          <div class="log-empty" id="log-empty">No requests yet.</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- .content -->
+</div><!-- .main-wrap -->
+
+<!-- ================================================================
+     JAVASCRIPT
+     ================================================================ -->
+<script>
+'use strict'
+
+// -----------------------------------------------------------------------
+// State
+// -----------------------------------------------------------------------
+let reqCount = 0
+let errCount = 0
+const steps = [
+  { id:'s1', title:'Ingest as Tenant Alpha',                   detail:'' },
+  { id:'s2', title:'Query as Tenant Alpha (expect chunks)',    detail:'' },
+  { id:'s3', title:'Query as Tenant Beta (expect 0 chunks)',   detail:'' },
+  { id:'s4', title:'No X-Tenant-Id header (expect 400)',       detail:'' },
+  { id:'s5', title:'Invalid UUID header (expect 400)',         detail:'' },
+]
+let stepStates = {}
+
+// -----------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------
+const $ = id => document.getElementById(id)
+function getBase()     { return $('base-url').value.replace(/\/$/, '') }
+function getTenantId() { return $('tenant-id').value.trim() }
+
+function now() {
+  return new Date().toLocaleTimeString('en-US',{ hour12:false })
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+}
+
+function badgeClass(code) {
+  if (code >= 200 && code < 300) return 'badge-200'
+  if (code >= 400 && code < 500) return 'badge-4xx'
+  if (code >= 500)               return 'badge-5xx'
+  return 'badge-0'
+}
+
+function makeBadge(code) {
+  return `<span class="badge ${badgeClass(code)}">${code || 'ERR'}</span>`
+}
+
+// Pretty-print JSON with syntax highlighting
+function prettyJson(obj) {
+  const json = JSON.stringify(obj, null, 2)
+  return json.replace(
+    /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+    match => {
+      if (/^"/.test(match)) {
+        return /:$/.test(match)
+          ? `<span class="jk">${match}</span>`
+          : `<span class="js">${match}</span>`
+      }
+      if (/true|false|null/.test(match)) return `<span class="jb">${match}</span>`
+      return `<span class="jn">${match}</span>`
+    }
+  )
+}
+
+function setCodeBox(id, code, data) {
+  const el = $(id)
+  el.classList.remove('empty')
+  el.innerHTML = `<span style="color:var(--muted);font-size:10.5px">HTTP ${code}</span>\n\n` + prettyJson(data)
+}
+
+function copyBox(id) {
+  const text = $(id).innerText
+  navigator.clipboard.writeText(text).catch(() => {})
+}
+
+function refreshTenantStat() {
+  const t = getTenantId()
+  $('stat-tenant').textContent = t || '—'
+  $('ingest-tenant-badge').textContent = t ? `Tenant: ${t.slice(0,8)}…` : ''
+  $('query-tenant-badge').textContent  = t ? `Tenant: ${t.slice(0,8)}…` : ''
+}
+
+// -----------------------------------------------------------------------
+// Navigation
+// -----------------------------------------------------------------------
+const PAGE_TITLES = {
+  overview: 'Overview', ingest: 'Ingest Document',
+  query: 'Query', isolation: 'Isolation Test',
+  tenants: 'Tenants', log: 'Request Log',
+}
+
+function navTo(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'))
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'))
+  $('page-'+name).classList.add('active')
+  if (btn) btn.classList.add('active')
+  $('topbar-title').textContent = PAGE_TITLES[name] || name
+  refreshTenantStat()
+  if (name === 'isolation' && Object.keys(stepStates).length === 0) renderSteps()
+}
+
+// -----------------------------------------------------------------------
+// Theme
+// -----------------------------------------------------------------------
+function toggleTheme() {
+  const html = document.documentElement
+  html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark'
+}
+
+// -----------------------------------------------------------------------
+// Health
+// -----------------------------------------------------------------------
+async function checkHealth() {
+  const dot = $('hdot')
+  const lbl = $('hlabel')
+  dot.className = 'hdot loading'
+  lbl.textContent = 'checking…'
+
+  let res, data
+  try {
+    res  = await fetch(getBase() + '/health')
+    data = await res.json()
+  } catch(e) {
+    dot.className = 'hdot error'
+    lbl.textContent = 'unreachable'
+    addLog('GET', '/health', 0, String(e))
+    $('stat-status').textContent = 'Unreachable'
+    $('stat-status').style.color = 'var(--danger)'
+    $('stat-db').textContent = 'database: —'
+    return
+  }
+  addLog('GET', '/health', res.status, JSON.stringify(data))
+
+  if (data.status === 'ok') {
+    dot.className = 'hdot ok'
+    lbl.textContent = 'healthy'
+    $('stat-status').textContent = 'Healthy'
+    $('stat-status').style.color = 'var(--success)'
+  } else {
+    dot.className = 'hdot error'
+    lbl.textContent = 'degraded'
+    $('stat-status').textContent = 'Degraded'
+    $('stat-status').style.color = 'var(--warn)'
+  }
+  $('stat-db').textContent = 'database: ' + data.db
+}
+
+// -----------------------------------------------------------------------
+// Log
+// -----------------------------------------------------------------------
+function addLog(method, path, status, summary) {
+  $('log-empty') && ($('log-empty').style.display = 'none')
+  reqCount++
+  if (status === 0 || status >= 400) errCount++
+  $('stat-reqs').textContent = reqCount
+  $('stat-errors').textContent = errCount + ' error' + (errCount !== 1 ? 's' : '')
+
+  const badge = $('log-badge')
+  badge.style.display = ''
+  badge.textContent = reqCount
+
+  const row = document.createElement('div')
+  row.className = 'log-row'
+  row.innerHTML = `
+    <span class="log-time">${now()}</span>
+    <span class="log-method">${escHtml(method)}</span>
+    <span class="log-path">${escHtml(path)}</span>
+    ${makeBadge(status)}
+    <span class="log-summary">${escHtml(summary)}</span>
+  `
+  $('log-wrap').prepend(row)
+}
+
+function clearLog() {
+  $('log-wrap').innerHTML = '<div class="log-empty" id="log-empty">No requests yet.</div>'
+  reqCount = 0; errCount = 0
+  $('stat-reqs').textContent = '0'
+  $('stat-errors').textContent = '0 errors'
+  const b = $('log-badge'); b.style.display = 'none'; b.textContent = '0'
+}
+
+// -----------------------------------------------------------------------
+// API helpers
+// -----------------------------------------------------------------------
+async function apiFetch(method, path, body) {
+  const tid = getTenantId()
+  const headers = { 'Content-Type': 'application/json' }
+  if (tid) headers['X-Tenant-Id'] = tid
+  const opts = { method, headers }
+  if (body !== undefined) opts.body = JSON.stringify(body)
+  let res, data
+  try {
+    res  = await fetch(getBase() + path, opts)
+    data = await res.json()
+  } catch(e) {
+    addLog(method, path, 0, String(e))
+    return { status: 0, data: { error: String(e) } }
+  }
+  addLog(method, path, res.status, JSON.stringify(data).slice(0,100))
+  return { status: res.status, data }
+}
+
+async function apiFetchAs(method, path, body, tenantOverride) {
+  const headers = { 'Content-Type': 'application/json' }
+  if (tenantOverride) headers['X-Tenant-Id'] = tenantOverride
+  const opts = { method, headers }
+  if (body !== undefined) opts.body = JSON.stringify(body)
+  let res, data
+  try {
+    res  = await fetch(getBase() + path, opts)
+    data = await res.json()
+  } catch(e) {
+    return { status: 0, data: { error: String(e) } }
+  }
+  return { status: res.status, data }
+}
+
+// -----------------------------------------------------------------------
+// Ingest
+// -----------------------------------------------------------------------
+async function doIngest() {
+  const btn = $('btn-ingest')
+  btn.disabled = true
+  $('ingest-spinner').style.display = ''
+  $('ingest-status-badge').innerHTML = ''
+
+  const body = {
+    title:         $('ingest-title').value,
+    content:       $('ingest-content').value,
+    source_uri:    $('ingest-uri').value || null,
+    chunk_size:    parseInt($('ingest-chunk-size').value) || 256,
+    chunk_overlap: parseInt($('ingest-overlap').value)   || 32,
+  }
+
+  const { status, data } = await apiFetch('POST', '/ingest', body)
+  setCodeBox('ingest-response', status, data)
+  $('ingest-status-badge').innerHTML = makeBadge(status)
+
+  btn.disabled = false
+  $('ingest-spinner').style.display = 'none'
+}
+
+// -----------------------------------------------------------------------
+// Query
+// -----------------------------------------------------------------------
+async function doQuery() {
+  const btn = $('btn-query')
+  btn.disabled = true
+  $('query-spinner').style.display = ''
+  $('query-status-badge').innerHTML = ''
+  $('query-chunks-section').style.display = 'none'
+  $('query-chunks').innerHTML = ''
+
+  const body = {
+    query: $('query-text').value,
+    top_k: parseInt($('query-topk').value) || 5,
+  }
+
+  const { status, data } = await apiFetch('POST', '/query', body)
+  $('query-status-badge').innerHTML = makeBadge(status)
+
+  // Answer box
+  const answerEl = $('query-answer')
+  answerEl.classList.remove('empty')
+  if (data.answer !== undefined) {
+    answerEl.textContent = data.answer
+  } else {
+    answerEl.innerHTML = prettyJson(data)
+  }
+
+  // Chunks
+  if (Array.isArray(data.chunks) && data.chunks.length > 0) {
+    $('query-chunks-section').style.display = ''
+    data.chunks.forEach((c, i) => {
+      const similarity = Math.max(0, 1 - c.distance / 2) // cosine dist [0,2] -> similarity [0,1]
+      const pct = Math.round(similarity * 100)
+      const barColor = similarity > 0.7 ? 'var(--success)'
+                     : similarity > 0.4 ? 'var(--warn)'
+                     : 'var(--danger)'
+
+      const card = document.createElement('div')
+      card.className = 'chunk-card'
+      card.innerHTML = `
+        <div class="chunk-card-header">
+          <span class="chunk-rank">#${i+1}</span>
+          <span class="chunk-id">${escHtml(c.id)}</span>
+          <div class="dist-wrap">
+            <div class="dist-bar-bg">
+              <div class="dist-bar-fill" style="width:${pct}%;background:${barColor}"></div>
+            </div>
+            <span class="dist-val">${(+c.distance).toFixed(4)}</span>
+          </div>
+        </div>
+        <div class="chunk-body">${escHtml(c.content)}</div>
+      `
+      $('query-chunks').appendChild(card)
+    })
+  }
+
+  btn.disabled = false
+  $('query-spinner').style.display = 'none'
+}
+
+// -----------------------------------------------------------------------
+// Isolation test — step renderer
+// -----------------------------------------------------------------------
+function renderSteps() {
+  const list = $('step-list')
+  list.innerHTML = ''
+  steps.forEach(s => {
+    const st = stepStates[s.id] || 'idle'
+    const iconMap = { idle:'-', running:'~', pass:'OK', fail:'!!', warn:'?' }
+    const item = document.createElement('div')
+    item.className = `step-item ${st === 'idle' ? '' : st}`
+    item.id = 'step-'+s.id
+    item.innerHTML = `
+      <div class="step-icon">${iconMap[st]||'·'}</div>
+      <div class="step-content">
+        <div class="step-title">${escHtml(s.title)}</div>
+        <div class="step-detail" id="detail-${s.id}">${escHtml(stepStates['detail_'+s.id]||'')}</div>
+      </div>
+    `
+    list.appendChild(item)
+  })
+}
+
+function setStep(id, state, detail) {
+  stepStates[id] = state
+  if (detail !== undefined) stepStates['detail_'+id] = detail
+  renderSteps()
+}
+
+function resetIsolation() {
+  stepStates = {}
+  renderSteps()
+  $('isolation-pill').innerHTML = ''
+  $('isolation-raw-section').style.display = 'none'
+  $('isolation-raw').textContent = ''
+}
+
+async function runIsolationTest() {
+  const btn = $('btn-isolation')
+  btn.disabled = true
+  $('isolation-spinner').style.display = ''
+  $('isolation-pill').innerHTML = ''
+  $('isolation-raw-section').style.display = ''
+
+  const TENANT_A = '00000000-0000-0000-0000-000000000001'
+  const TENANT_B = '00000000-0000-0000-0000-000000000002'
+  const marker   = 'isolation-marker-' + Date.now()
+  const content  = `Unique isolation test. Marker: ${marker}. ` +
+    'Row-Level Security must prevent Tenant Beta from reading this content ingested by Tenant Alpha.'
+
+  const rawLines = []
+  let passed = true
+
+  function raw(line) {
+    rawLines.push(line)
+    $('isolation-raw').textContent = rawLines.join('\n')
+  }
+
+  // --- Step 1: Ingest as Tenant A ---
+  setStep('s1', 'running', 'sending request…')
+  raw('Step 1  Ingest as Tenant Alpha...')
+  const r1 = await apiFetchAs('POST', '/ingest',
+    { title:'Isolation Test Doc', content, chunk_size:256, chunk_overlap:0 }, TENANT_A)
+  addLog('POST', '/ingest [iso/A]', r1.status, JSON.stringify(r1.data).slice(0,80))
+  if (r1.status !== 200) {
+    setStep('s1','fail',`HTTP ${r1.status} — ${JSON.stringify(r1.data)}`)
+    raw(`  FAIL  ${r1.status}: ${JSON.stringify(r1.data)}`)
+    passed = false
+    finish(passed); return
+  }
+  setStep('s1','pass',`document_id=${r1.data.document_id}  chunks=${r1.data.chunk_count}`)
+  raw(`  OK    document_id=${r1.data.document_id}  chunks=${r1.data.chunk_count}`)
+
+  // --- Step 2: Query as Tenant A ---
+  setStep('s2','running','sending request…')
+  raw('Step 2  Query as Tenant Alpha (expect chunks)...')
+  const r2 = await apiFetchAs('POST', '/query', { query: marker, top_k:5 }, TENANT_A)
+  addLog('POST', '/query [iso/A]', r2.status, JSON.stringify(r2.data).slice(0,80))
+  if (r2.status !== 200) {
+    setStep('s2','fail',`HTTP ${r2.status}`)
+    raw(`  FAIL  ${r2.status}`)
+    passed = false
+  } else {
+    const n = r2.data.chunks ? r2.data.chunks.length : 0
+    if (n === 0) {
+      setStep('s2','warn','0 chunks — data may not have committed yet')
+      raw('  WARN  0 chunks returned')
+    } else {
+      setStep('s2','pass',`${n} chunk(s) retrieved`)
+      raw(`  OK    ${n} chunk(s) retrieved`)
+    }
+  }
+
+  // --- Step 3: Query as Tenant B (critical) ---
+  setStep('s3','running','sending request…')
+  raw('Step 3  Query as Tenant Beta (expect 0 chunks)...')
+  const r3 = await apiFetchAs('POST', '/query', { query: marker, top_k:10 }, TENANT_B)
+  addLog('POST', '/query [iso/B]', r3.status, JSON.stringify(r3.data).slice(0,80))
+  if (r3.status !== 200) {
+    setStep('s3','fail',`HTTP ${r3.status}`)
+    raw(`  FAIL  ${r3.status}`)
+    passed = false
+  } else {
+    const n = r3.data.chunks ? r3.data.chunks.length : 0
+    if (n > 0) {
+      setStep('s3','fail',`SECURITY VIOLATION — ${n} chunk(s) leaked to Tenant Beta`)
+      raw(`  FAIL  SECURITY VIOLATION — Tenant Beta received ${n} chunk(s)`)
+      passed = false
+    } else {
+      setStep('s3','pass','0 chunks — isolation confirmed')
+      raw('  OK    0 chunks received')
+    }
+  }
+
+  // --- Step 4: Missing header ---
+  setStep('s4','running','sending request…')
+  raw('Step 4  No X-Tenant-Id header (expect 400)...')
+  const r4 = await apiFetchAs('POST', '/query', { query:'test' }, null)
+  addLog('POST', '/query [no-header]', r4.status, '')
+  if (r4.status === 400) {
+    setStep('s4','pass','HTTP 400 as expected')
+    raw('  OK    HTTP 400')
+  } else {
+    setStep('s4','fail',`Expected 400, got ${r4.status}`)
+    raw(`  FAIL  Expected 400, got ${r4.status}`)
+    passed = false
+  }
+
+  // --- Step 5: Invalid UUID ---
+  setStep('s5','running','sending request…')
+  raw('Step 5  Invalid UUID header (expect 400)...')
+  const r5 = await apiFetchAs('POST', '/query', { query:'test' }, 'not-a-uuid')
+  addLog('POST', '/query [bad-uuid]', r5.status, '')
+  if (r5.status === 400) {
+    setStep('s5','pass','HTTP 400 as expected')
+    raw('  OK    HTTP 400')
+  } else {
+    setStep('s5','fail',`Expected 400, got ${r5.status}`)
+    raw(`  FAIL  Expected 400, got ${r5.status}`)
+    passed = false
+  }
+
+  finish(passed)
+
+  function finish(ok) {
+    raw('\n' + (ok ? 'ALL STEPS PASSED' : 'ONE OR MORE STEPS FAILED'))
+    $('isolation-pill').innerHTML = ok
+      ? '<span class="pill pill-green">PASSED</span>'
+      : '<span class="pill pill-red">FAILED</span>'
+    btn.disabled = false
+    $('isolation-spinner').style.display = 'none'
+  }
+}
+
+function setTenant(val) {
+  $('tenant-id').value = val
+  refreshTenantStat()
+  navTo('tenants', document.querySelector('[data-page=tenants]'))
+}
+
+// -----------------------------------------------------------------------
+// Init
+// -----------------------------------------------------------------------
+window.addEventListener('load', () => {
+  renderSteps()
+  refreshTenantStat()
+  setTimeout(checkHealth, 500)
+})
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "pytest-on-app-save",
+      "description": "Run unit/isolation checks when Python app or SQL files change",
+      "trigger": "PostFileSave",
+      "matcher": "^(app|db)/.+\\.(py|sql)$",
+      "action": {
+        "type": "command",
+        "command": "pytest -q"
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "pytest-on-app-save",
+  "version": "1.0.0",
+  "description": "Run pytest -q whenever a Python or SQL file in app/ or db/ is saved, catching regressions immediately.",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["app/**/*.py", "db/**/*.sql"]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "pytest -q tests/"
+  }
+}

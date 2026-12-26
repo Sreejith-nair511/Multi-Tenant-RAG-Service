@@ -1,0 +1,17 @@
+tenant-rag-rls/
+├── .kiro/
+│   ├── steering/
+│   │   └── rls-security.md
+│   └── hooks/
+│       └── test-on-save.json
+├── db/
+│   └── init/
+│       └── 01_schema_rls.sql
+├── app/
+│   ├── db.py
+│   ├── main.py
+│   └── rag.py
+├── tests/
+│   └── test_tenant_isolation.py
+├── docker-compose.yml
+└── pyproject.toml
